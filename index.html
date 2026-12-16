@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finanční kalkulačky: čistá mzda, IČO, hypotéka, půjčka</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23134e4a'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fef3c7' font-family='Arial' font-weight='700'%3EKč%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --panel: #ffffff;
+    --ink: #1c2321;
+    --muted: #66706c;
+    --line: #e4e0d6;
+    --brand: #134e4a;
+    --brand-2: #0f766e;
+    --accent: #d97706;
+    --good: #15803d;
+    --bad: #b91c1c;
+    --soft: #ecfdf5;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  header {
+    background: linear-gradient(120deg, var(--brand), var(--brand-2));
+    color: #fef3c7; padding: 28px 20px 70px;
+  }
+  header .wrap { max-width: 1240px; margin: 0 auto; }
+  header h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -.3px; }
+  header p { margin: 0; opacity: .85; max-width: 760px; }
+  main { max-width: 1240px; margin: -48px auto 40px; padding: 0 20px; display: grid; gap: 20px;
+         grid-template-columns: minmax(320px, 420px) 1fr; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border-radius: var(--radius); box-shadow: 0 4px 20px rgba(19,78,74,.08);
+          padding: 22px; border: 1px solid var(--line); }
+  .card h2 { margin: 0 0 14px; font-size: 18px; color: var(--brand); display: flex; align-items: center; gap: 8px; }
+  .card h2 .tag { font-size: 11px; background: var(--soft); color: var(--brand-2); padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 4px; }
+  .hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+  input[type=number], select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; background: #fff; color: var(--ink);
+  }
+  input[type=number]:focus, select:focus { outline: 2px solid var(--brand-2); border-color: transparent; }
+  .big input { font-size: 22px; font-weight: 700; padding: 12px 14px; }
+  .check { display: flex; align-items: flex-start; gap: 8px; font-weight: 500; margin: 10px 0; cursor: pointer; }
+  .check input { margin-top: 3px; accent-color: var(--brand-2); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kids { margin-top: 6px; display: grid; gap: 6px; }
+  .kid { display: flex; align-items: center; justify-content: space-between; background: var(--bg); padding: 6px 10px; border-radius: 8px; font-size: 13px; }
+  .kid label { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .quick button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; color: var(--brand); }
+  .quick button:hover { background: var(--soft); }
+
+  .hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+  .stat { background: var(--bg); border-radius: 12px; padding: 12px 14px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 22px; font-weight: 700; }
+  .stat.main { background: var(--brand); color: #fef3c7; }
+  .stat.main .k { color: #a7f3d0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.sum td { font-weight: 700; border-top: 2px solid var(--brand); border-bottom: none; }
+  tr.sub td { color: var(--muted); font-size: 13px; padding-left: 14px; }
+  .neg { color: var(--bad); }
+  .pos { color: var(--good); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .warn { font-size: 13px; background: #fffbeb; border: 1px solid #fde68a; padding: 8px 10px; border-radius: 8px; margin-top: 10px; }
+
+  .stack { display: grid; gap: 20px; }
+  .compare-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+  @media (max-width: 760px) { .compare-controls { grid-template-columns: 1fr; } }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: #fff; padding: 9px 6px; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--brand); color: #fef3c7; font-weight: 600; }
+
+  .bars { display: grid; gap: 8px; margin: 14px 0 4px; }
+  .bar { display: grid; grid-template-columns: 190px 1fr 110px; align-items: center; gap: 10px; font-size: 13px; }
+  @media (max-width: 640px) { .bar { grid-template-columns: 110px 1fr 90px; } }
+  .bar .track { background: var(--bg); border-radius: 6px; height: 22px; position: relative; overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--brand-2); border-radius: 6px; transition: width .3s; }
+  .bar.emp .fill { background: var(--accent); }
+  .bar.off { opacity: .45; }
+  .bar .val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar.best .lab::after { content: " ★"; color: var(--accent); }
+
+  .grid-osvc { overflow-x: auto; }
+  .grid-osvc table th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .grid-osvc td:first-child { font-weight: 600; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; font-weight: 600; }
+  .badge.ok { background: #dcfce7; color: var(--good); }
+  .badge.no { background: #fee2e2; color: var(--bad); }
+  .badge.rec { background: #fef3c7; color: #92400e; }
+  .diff { font-size: 12px; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--brand-2); font-weight: 600; font-size: 13px; }
+  nav.tabs { display: flex; gap: 6px; margin-top: 18px; flex-wrap: wrap; }
+  nav.tabs a { color: #fef3c7; text-decoration: none; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 600; font-size: 14px; }
+  nav.tabs a.on { background: #fef3c7; color: var(--brand); }
+  .tab[hidden] { display: none !important; }
+  .loan main, main.loan { grid-template-columns: minmax(320px, 420px) 1fr; }
+  input[type=range] { width: 100%; accent-color: var(--brand-2); margin-top: 6px; }
+  .inl { display: flex; gap: 8px; align-items: center; }
+  .inl input[type=number] { flex: 1; }
+  .unit { color: var(--muted); font-size: 13px; min-width: 34px; }
+  .scroll { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .scroll table th { position: sticky; top: 0; background: #fff; }
+  .scroll td, .scroll th { padding: 6px 10px; }
+  .split { display: flex; height: 18px; border-radius: 9px; overflow: hidden; margin: 10px 0 4px; }
+  .split div { height: 100%; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .side { position: sticky; top: 16px; }
+  @media (max-width: 980px) { .side { position: static; } }
+  .promo { display: block; text-decoration: none; color: #fff7ed; border-radius: var(--radius); overflow: hidden;
+           background: linear-gradient(160deg, #7f1d1d, #b91c1c 60%, #d97706); box-shadow: 0 6px 24px rgba(127,29,29,.25);
+           padding: 20px 22px; position: relative; }
+  .promo:hover { filter: brightness(1.06); }
+  .promo .ad { position: absolute; top: 8px; right: 12px; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; opacity: .7; }
+  .promo .logo { font-size: 30px; width: 54px; height: 54px; display: grid; place-items: center; background: rgba(255,255,255,.15); border-radius: 50%; margin-bottom: 10px; }
+  .promo b { display: block; font-size: 18px; line-height: 1.3; }
+  .promo .t { display: block; font-size: 14px; opacity: .92; margin: 6px 0 14px; }
+  .promo .cta { display: inline-block; background: #fef3c7; color: #7f1d1d; font-weight: 700; padding: 8px 16px; border-radius: 999px; font-size: 14px; }
+  footer { max-width: 1240px; margin: 0 auto 30px; padding: 0 20px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1 id="titulek">Čistá mzda &amp; srovnání s IČO</h1>
+    <p id="podtitulek">Spočítejte čistou mzdu ze hrubé a hned vedle uvidíte, kolik by vám ze stejné částky zůstalo jako OSVČ v paušální dani nebo s výdajovým paušálem.</p>
+    <nav class="tabs" id="tabs">
+      <a href="#mzda" data-tab="mzda" class="on">Čistá mzda &amp; IČO</a>
+      <a href="#hypoteka" data-tab="hypoteka">Hypotéka</a>
+      <a href="#pujcka" data-tab="pujcka">Půjčka</a>
+    </nav>
+  </div>
+</header>
+
+<main class="tab" id="tab-mzda">
+  <div class="stack side">
+  <!-- VSTUPY -->
+  <section class="card" id="inputs">
+    <h2>Zadání <span class="tag" id="tagRok">rok 2026</span></h2>
+
+    <label>Rok výpočtu</label>
+    <div class="seg" id="segRok">
+      <button data-v="2026" class="on">2026</button>
+      <button data-v="2027">2027</button>
+    </div>
+
+    <div class="big">
+      <label for="hruba">Hrubá měsíční mzda (Kč)</label>
+      <input type="number" id="hruba" min="0" step="100" value="50000">
+    </div>
+    <div class="quick" id="quick">
+      <button data-v="22400" id="qMin">min. mzda</button>
+      <button data-v="30000">30 000</button>
+      <button data-v="48967" id="qPrumer">průměr 48 967</button>
+      <button data-v="70000">70 000</button>
+      <button data-v="100000">100 000</button>
+      <button data-v="160000">160 000</button>
+    </div>
+
+    <label class="check"><input type="checkbox" id="prohlaseni" checked>
+      <span>Podepsané prohlášení poplatníka<br><span class="hint">Bez něj nelze uplatnit slevy ani zvýhodnění na děti.</span></span></label>
+
+    <label for="invalidita">Invalidita</label>
+    <select id="invalidita">
+      <option value="0">Ne</option>
+      <option value="1">1. nebo 2. stupeň (210 Kč/měs.)</option>
+      <option value="3">3. stupeň (420 Kč/měs.)</option>
+    </select>
+
+    <label class="check"><input type="checkbox" id="ztpp"> <span>Držitel průkazu ZTP/P <span class="hint">(1 345 Kč/měs.)</span></span></label>
+    <label class="check" id="studentWrap" hidden><input type="checkbox" id="student"> <span>Student do 26 let <span class="hint">(sleva 335 Kč/měs., obnovena od 2027)</span></span></label>
+    <label class="check"><input type="checkbox" id="duchodce"> <span>Pracující důchodce <span class="hint">(sleva 6,5 % na důchodovém pojištění)</span></span></label>
+
+    <label for="pocetDeti">Počet dětí, na které uplatňujete zvýhodnění</label>
+    <select id="pocetDeti">
+      <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+    </select>
+    <div class="kids" id="kids"></div>
+    <p class="note" id="noteDeti"></p>
+  </section>
+    <a class="promo" href="https://hualongzhai.cz/" target="_blank" rel="noopener">
+      <span class="ad">Tip</span>
+      <span class="logo" aria-hidden="true">🐉</span>
+      <b>Restaurace Hua Long Zhai</b>
+      <span class="t">Domácí pokrmy podle rodinných receptů a polední bufet. Oblouková 944/36, Praha 10 – Vršovice.</span>
+      <span class="cta">Prohlédnout menu →</span>
+    </a>
+  </div>
+
+  <div class="stack">
+    <!-- VÝSLEDEK ZAMĚSTNANEC -->
+    <section class="card" id="result">
+      <h2>Zaměstnanec – výsledek</h2>
+      <div class="hero">
+        <div class="stat main"><div class="k">Čistá mzda</div><div class="v" id="outCista">–</div></div>
+        <div class="stat"><div class="k">Odvody a daň zaměstnance</div><div class="v" id="outSrazky">–</div></div>
+        <div class="stat"><div class="k">Celkové náklady zaměstnavatele</div><div class="v" id="outNaklady">–</div></div>
+      </div>
+      <table id="tblMzda"></table>
+      <div id="warnMzda"></div>
+      <details>
+        <summary>Odvody zaměstnavatele</summary>
+        <table id="tblZamestnavatel"></table>
+      </details>
+    </section>
+
+    <!-- SROVNÁNÍ IČO -->
+    <section class="card" id="ico">
+      <h2>Stejná částka na IČO <span class="tag">OSVČ hlavní činnost</span></h2>
+
+      <div class="compare-controls">
+        <div>
+          <label>Fakturovaná částka měsíčně</label>
+          <div class="seg" id="segZaklad">
+            <button data-v="hruba" class="on">= hrubá mzda</button>
+            <button data-v="naklady">= náklady firmy</button>
+          </div>
+          <div class="hint" id="fakturaInfo"></div>
+        </div>
+        <div>
+          <label for="skupina">Druh činnosti</label>
+          <select id="skupina">
+            <option value="0.8">Řemeslná živnost (80 %)</option>
+            <option value="0.6" selected>Neřemeslná živnost (60 %)</option>
+            <option value="0.4">Svobodné povolání / IT (40 %)</option>
+            <option value="0.3">Pronájem (30 %)</option>
+          </select>
+          <div class="hint">Určuje, do kterého pásma paušální daně smíte.</div>
+        </div>
+        <div>
+          <label for="naklady">Skutečné náklady měsíčně (Kč)</label>
+          <input type="number" id="naklady" min="0" step="500" value="0">
+          <div class="hint">Software, notebook, účetní… odečte se od čistého.</div>
+        </div>
+      </div>
+
+      <div class="bars" id="bars"></div>
+      <p class="note">★ = nejvíc čistého z možností, které jsou pro zvolený druh činnosti a příjem dostupné. Šedé varianty nejdou použít.</p>
+
+      <h3 style="font-size:15px;margin:18px 0 6px;color:var(--brand)">Paušální daň</h3>
+      <div class="grid-osvc"><table id="tblPausalni"></table></div>
+
+      <h3 style="font-size:15px;margin:18px 0 6px;color:var(--brand)">Výdajový paušál (roční daňové přiznání)</h3>
+      <div class="grid-osvc"><table id="tblVydajovy"></table></div>
+
+      <details>
+        <summary>Jak se OSVČ počítá</summary>
+        <ul class="note" style="padding-left:18px" id="osvcInfo"></ul>
+      </details>
+    </section>
+  </div>
+</main>
+
+<main class="tab loan" id="tab-hypoteka" hidden>
+  <div class="stack side">
+  <section class="card">
+    <h2>Hypotéka</h2>
+    <label for="hCena">Cena nemovitosti</label>
+    <div class="inl"><input type="number" id="hCena" min="0" step="100000" value="5000000"><span class="unit">Kč</span></div>
+    <label for="hVlastni">Vlastní zdroje</label>
+    <div class="inl"><input type="number" id="hVlastni" min="0" step="50000" value="1000000"><span class="unit">Kč</span></div>
+    <div class="hint" id="hUverInfo"></div>
+    <label for="hSazba">Úroková sazba</label>
+    <div class="inl"><input type="number" id="hSazba" min="0" max="20" step="0.01" value="4.59"><span class="unit">% p.a.</span></div>
+    <input type="range" id="hSazbaR" min="1" max="9" step="0.01" value="4.59">
+    <label for="hRoky">Doba splácení</label>
+    <div class="inl"><input type="number" id="hRoky" min="1" max="40" step="1" value="30"><span class="unit">let</span></div>
+    <input type="range" id="hRokyR" min="5" max="40" step="1" value="30">
+    <label for="hFixace">Délka fixace</label>
+    <select id="hFixace">
+      <option value="1">1 rok</option><option value="3">3 roky</option><option value="5" selected>5 let</option>
+      <option value="7">7 let</option><option value="10">10 let</option>
+    </select>
+    <label class="check"><input type="checkbox" id="hDoMzdy" checked> <span>Porovnat splátku s čistou mzdou z první záložky</span></label>
+  </section>
+    <a class="promo" href="https://hualongzhai.cz/" target="_blank" rel="noopener">
+      <span class="ad">Tip</span>
+      <span class="logo" aria-hidden="true">🐉</span>
+      <b>Restaurace Hua Long Zhai</b>
+      <span class="t">Domácí pokrmy podle rodinných receptů a polední bufet. Oblouková 944/36, Praha 10 – Vršovice.</span>
+      <span class="cta">Prohlédnout menu →</span>
+    </a>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <h2>Výsledek</h2>
+      <div class="hero">
+        <div class="stat main"><div class="k">Měsíční splátka</div><div class="v" id="hSplatka">–</div></div>
+        <div class="stat"><div class="k">Zaplatíte celkem</div><div class="v" id="hCelkem">–</div></div>
+        <div class="stat"><div class="k">Z toho úroky</div><div class="v" id="hUroky">–</div></div>
+      </div>
+      <div class="split" id="hSplit"></div>
+      <div class="legend"><span><i style="background:var(--brand-2)"></i>jistina</span><span><i style="background:var(--accent)"></i>úroky</span></div>
+      <table id="hTbl" style="margin-top:12px"></table>
+      <div id="hWarn"></div>
+    </section>
+    <section class="card">
+      <h2>Splátkový kalendář po letech</h2>
+      <div class="scroll"><table id="hKal"></table></div>
+    </section>
+  </div>
+</main>
+
+<main class="tab loan" id="tab-pujcka" hidden>
+  <div class="stack side">
+  <section class="card">
+    <h2>Spotřebitelský úvěr</h2>
+    <label for="pCastka">Výše půjčky</label>
+    <div class="inl"><input type="number" id="pCastka" min="0" step="1000" value="200000"><span class="unit">Kč</span></div>
+    <input type="range" id="pCastkaR" min="10000" max="2500000" step="5000" value="200000">
+    <label for="pSazba">Úroková sazba</label>
+    <div class="inl"><input type="number" id="pSazba" min="0" max="40" step="0.01" value="7.9"><span class="unit">% p.a.</span></div>
+    <input type="range" id="pSazbaR" min="0" max="25" step="0.1" value="7.9">
+    <label for="pMesice">Doba splácení</label>
+    <div class="inl"><input type="number" id="pMesice" min="1" max="120" step="1" value="60"><span class="unit">měs.</span></div>
+    <input type="range" id="pMesiceR" min="6" max="120" step="1" value="60">
+    <div class="row">
+      <div>
+        <label for="pPoplatek">Poplatek za sjednání</label>
+        <div class="inl"><input type="number" id="pPoplatek" min="0" step="100" value="0"><span class="unit">Kč</span></div>
+      </div>
+      <div>
+        <label for="pMesicni">Měsíční poplatek</label>
+        <div class="inl"><input type="number" id="pMesicni" min="0" step="10" value="0"><span class="unit">Kč</span></div>
+      </div>
+    </div>
+    <p class="note">RPSN zahrnuje úrok i zadané poplatky. Poplatek za sjednání se počítá jako stržený z vyplacené částky.</p>
+  </section>
+    <a class="promo" href="https://hualongzhai.cz/" target="_blank" rel="noopener">
+      <span class="ad">Tip</span>
+      <span class="logo" aria-hidden="true">🐉</span>
+      <b>Restaurace Hua Long Zhai</b>
+      <span class="t">Domácí pokrmy podle rodinných receptů a polední bufet. Oblouková 944/36, Praha 10 – Vršovice.</span>
+      <span class="cta">Prohlédnout menu →</span>
+    </a>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <h2>Výsledek</h2>
+      <div class="hero">
+        <div class="stat main"><div class="k">Měsíční splátka</div><div class="v" id="pSplatka">–</div></div>
+        <div class="stat"><div class="k">Zaplatíte celkem</div><div class="v" id="pCelkem">–</div></div>
+        <div class="stat"><div class="k">RPSN</div><div class="v" id="pRpsn">–</div></div>
+      </div>
+      <div class="split" id="pSplit"></div>
+      <div class="legend"><span><i style="background:var(--brand-2)"></i>půjčka</span><span><i style="background:var(--accent)"></i>úroky</span><span><i style="background:var(--bad)"></i>poplatky</span></div>
+      <table id="pTbl" style="margin-top:12px"></table>
+    </section>
+    <section class="card">
+      <h2>Splátkový kalendář</h2>
+      <div class="scroll"><table id="pKal"></table></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <span id="footerText"></span> Orientační výpočet, nejde o daňové ani finanční poradenství.
+</footer>
+
+<script src="calc.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.MzdaCalc;
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Math.round(n).toLocaleString('cs-CZ') + ' Kč';
+  const pct = (n) => (n * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) + ' %';
+
+  let zakladRezim = 'hruba';
+  let rok = 2026;
+  let posledniCista = 0;
+  const kidsState = [];
+
+  function renderKids() {
+    const n = +$('pocetDeti').value;
+    while (kidsState.length < n) kidsState.push({ ztpp: false });
+    kidsState.length = n;
+    $('kids').innerHTML = kidsState.map((k, i) => {
+      const poradi = i === 0 ? '1. dítě' : i === 1 ? '2. dítě' : (i + 1) + '. dítě';
+      const castka = C.sazby(rok).deti[Math.min(i, 2)] * (k.ztpp ? 2 : 1);
+      return '<div class="kid"><span>' + poradi + ' <span class="hint">(' + fmt(castka) + ')</span></span>' +
+        '<label><input type="checkbox" data-kid="' + i + '"' + (k.ztpp ? ' checked' : '') + '> ZTP/P</label></div>';
+    }).join('');
+  }
+
+  function row(label, value, cls) {
+    return '<tr class="' + (cls || '') + '"><td>' + label + '</td><td class="n">' + value + '</td></tr>';
+  }
+
+  function input() {
+    return {
+      hruba: +$('hruba').value || 0,
+      prohlaseni: $('prohlaseni').checked,
+      invalidita: +$('invalidita').value,
+      ztpp: $('ztpp').checked,
+      duchodce: $('duchodce').checked,
+      student: rok >= 2027 && $('student').checked,
+      rok,
+      deti: kidsState.slice()
+    };
+  }
+
+  function update() {
+    const inp = input();
+    const m = C.cistaMzda(inp);
+    const R = C.sazby(rok);
+    posledniCista = m.cista;
+    texty(R);
+
+    $('outCista').textContent = fmt(m.cista);
+    $('outSrazky').textContent = fmt(m.hruba - m.cista);
+    $('outNaklady').textContent = fmt(m.naklady);
+
+    let t = '';
+    t += row('Hrubá mzda', fmt(m.hruba));
+    t += row('Sociální pojištění zaměstnance (' + pct(inp.duchodce ? R.socZam - R.socZamDuchod : R.socZam) + ')', '<span class="neg">− ' + fmt(m.socZam) + '</span>');
+    t += row('Zdravotní pojištění zaměstnance (4,5 %)', '<span class="neg">− ' + fmt(m.zdrZam) + '</span>');
+    t += row('Základ daně (zaokrouhlený na stovky)', fmt(m.zakladDane), 'sub');
+    t += row('Daň 15 %', fmt(m.dan15), 'sub');
+    if (m.dan23) t += row('Daň 23 % z části nad ' + fmt(R.hranice23Mesic), fmt(m.dan23), 'sub');
+    t += row('Daň před slevami', fmt(m.danPred));
+    t += row('Slevy na dani (poplatník, invalidita, ZTP/P' + (rok >= 2027 ? ', student' : '') + ')', '<span class="pos">− ' + fmt(m.slevyOs) + '</span>');
+    if (m.narokDeti) {
+      t += row('Zvýhodnění na děti – sleva na dani', '<span class="pos">− ' + fmt(m.slevaDeti) + '</span>');
+    }
+    t += row('Záloha na daň', '<span class="neg">− ' + fmt(m.zaloha) + '</span>');
+    if (m.bonus) t += row('Daňový bonus na děti', '<span class="pos">+ ' + fmt(m.bonus) + '</span>');
+    t += row('Čistá mzda', fmt(m.cista), 'sum');
+    $('tblMzda').innerHTML = t;
+
+    let w = '';
+    if (m.nadMaxVZ) w += '<div class="warn">Hrubá mzda přesahuje 1/12 maximálního vyměřovacího základu (' + fmt(R.maxVZRocne) + ' ročně). Sociální pojištění je proto spočítané jen z ' + fmt(m.socZaklad) + ' měsíčně.</div>';
+    if (m.podMinMzdou) w += '<div class="warn">Mzda je pod minimální mzdou (' + fmt(R.minimalniMzda) + '). U hlavního pracovního poměru se zdravotní pojištění doplácí z rozdílu do minimálního vyměřovacího základu; to tu není započteno.</div>';
+    if (!inp.prohlaseni && (inp.deti.length || inp.invalidita || inp.ztpp)) w += '<div class="warn">Bez podepsaného prohlášení se slevy ani zvýhodnění na děti neuplatní.</div>';
+    $('warnMzda').innerHTML = w;
+
+    $('tblZamestnavatel').innerHTML =
+      row('Sociální pojištění (24,8 %)', fmt(m.socZamestnavatel)) +
+      row('Zdravotní pojištění (9 %)', fmt(m.zdrZamestnavatel)) +
+      row('Celkové náklady na zaměstnance', fmt(m.naklady), 'sum');
+
+    // ---- IČO ----
+    const fakturaMesic = zakladRezim === 'hruba' ? m.hruba : m.naklady;
+    const prijemRok = fakturaMesic * 12;
+    const nakladyRok = (+$('naklady').value || 0) * 12;
+    const skupina = +$('skupina').value;
+    $('fakturaInfo').textContent = fmt(fakturaMesic) + ' měsíčně = ' + fmt(prijemRok) + ' ročně';
+
+    const vydajove = R.vydajovePausaly.map((v) => C.osvcVydajovyPausal({
+      rok, student: inp.student, prijemRok, pct: v.pct, max: v.max, invalidita: inp.invalidita, ztpp: inp.ztpp, deti: inp.deti, nakladyRok
+    }));
+    const pausalni = C.osvcPausalniDan(prijemRok, skupina, nakladyRok, rok);
+    const nadLimit = prijemRok > 2000000;
+
+    // Bars
+    const items = [{ lab: 'Zaměstnanec (čistá mzda)', val: m.cista, cls: 'emp', ok: true }];
+    vydajove.forEach((v) => items.push({ lab: 'Výdajový paušál ' + Math.round(v.pct * 100) + ' %', val: v.cisteMesic, ok: Math.abs(v.pct - skupina) < 1e-9 }));
+    pausalni.forEach((p) => items.push({ lab: 'Paušální daň ' + p.pasmo + '. pásmo', val: p.cisteMesic, ok: p.povoleno }));
+    const max = Math.max(1, ...items.map((i) => Math.max(0, i.val)));
+    const bestVal = Math.max(...items.filter((i) => i.ok).map((i) => i.val));
+    $('bars').innerHTML = items.map((i) =>
+      '<div class="bar ' + (i.cls || '') + (i.ok ? '' : ' off') + (i.ok && i.val === bestVal ? ' best' : '') + '">' +
+      '<span class="lab">' + i.lab + '</span>' +
+      '<div class="track"><div class="fill" style="width:' + (Math.max(0, i.val) / max * 100).toFixed(1) + '%"></div></div>' +
+      '<span class="val' + (i.val < 0 ? ' neg' : '') + '">' + fmt(i.val) + '</span></div>'
+    ).join('');
+
+    const diff = (x) => {
+      const d = x - m.cista;
+      return '<div class="diff ' + (d >= 0 ? 'pos' : 'neg') + '">' + (d >= 0 ? '+' : '−') + ' ' + fmt(Math.abs(d)) + ' vs. zaměstnanec</div>';
+    };
+
+    // Paušální daň table
+    let p = '<tr><th>Pásmo</th><th class="n">Daň</th><th class="n">Sociální</th><th class="n">Zdravotní</th><th class="n">Celkem / měs.</th><th class="n">Čisté / měs.</th></tr>';
+    pausalni.forEach((x) => {
+      const badge = nadLimit ? '<span class="badge no">nad 2 mil.</span>'
+        : !x.povoleno ? '<span class="badge no">nelze</span>'
+        : x.doporuceno ? '<span class="badge rec">vaše pásmo</span>' : '<span class="badge ok">lze</span>';
+      p += '<tr><td>' + x.pasmo + '. pásmo' + badge + '<div class="hint">příjem do ' + fmt(x.limit) + ' ročně</div></td>' +
+        '<td class="n">' + fmt(x.dan) + '</td><td class="n">' + fmt(x.soc) + '</td><td class="n">' + fmt(x.zdr) + '</td>' +
+        '<td class="n">' + fmt(x.celkem) + '</td><td class="n"><b>' + fmt(x.cisteMesic) + '</b>' + diff(x.cisteMesic) + '</td></tr>';
+    });
+    $('tblPausalni').innerHTML = p;
+
+    // Výdajový paušál table
+    let v = '<tr><th>Paušál</th><th class="n">Zisk / rok</th><th class="n">Sociální / měs.</th><th class="n">Zdravotní / měs.</th><th class="n">Daň / měs.</th><th class="n">Čisté / měs.</th></tr>';
+    vydajove.forEach((x, i) => {
+      const def = R.vydajovePausaly[i];
+      const mine = Math.abs(x.pct - skupina) < 1e-9;
+      v += '<tr><td>' + Math.round(x.pct * 100) + ' %' + (mine ? '<span class="badge rec">váš druh</span>' : '') +
+        '<div class="hint">' + def.popis + (x.strop ? '; výdaje zastropovány na ' + fmt(def.max) : '') + '</div></td>' +
+        '<td class="n">' + fmt(x.zisk) + '</td>' +
+        '<td class="n">' + fmt(x.soc / 12) + '</td>' +
+        '<td class="n">' + fmt(x.zdr / 12) + '</td>' +
+        '<td class="n">' + (x.dan < 0 ? '<span class="pos">bonus ' + fmt(-x.dan / 12) + '</span>' : fmt(x.dan / 12)) + '</td>' +
+        '<td class="n"><b>' + fmt(x.cisteMesic) + '</b>' + diff(x.cisteMesic) + '</td></tr>';
+    });
+    $('tblVydajovy').innerHTML = v;
+  }
+
+  function texty(R) {
+    const f = (n) => n.toLocaleString('cs-CZ');
+    $('tagRok').textContent = 'rok ' + R.rok;
+    $('studentWrap').hidden = R.rok < 2027;
+    $('qMin').dataset.v = R.minimalniMzda;
+    $('qPrumer').dataset.v = R.prumernaMzda;
+    $('qPrumer').textContent = 'průměr ' + f(R.prumernaMzda);
+    $('noteDeti').textContent = 'Zvýhodnění: 1. dítě ' + f(R.deti[0]) + ' Kč, 2. dítě ' + f(R.deti[1]) + ' Kč, 3. a další ' + f(R.deti[2]) +
+      ' Kč měsíčně. Dítě s průkazem ZTP/P dvojnásobek. Daňový bonus se vyplácí při příjmu aspoň ' + f(R.minPrijemBonusMesic) + ' Kč.';
+    const p1 = R.pausalniDan[0], p2 = R.pausalniDan[1], p3 = R.pausalniDan[2];
+    $('osvcInfo').innerHTML =
+      '<li><b>Výdajový paušál:</b> zisk = příjmy − paušální výdaje (strop 1,6 mil. / 1,2 mil. / 800 tis. / 600 tis. Kč). Sociální 29,2 % z 55 % zisku (min. ' + f(R.osvcMinSocZaloha) + ' Kč/měs., max. ' + f(R.maxVZRocne) + ' Kč ročně), zdravotní 13,5 % z 50 % zisku (min. ' + f(R.osvcMinZdrZaloha) + ' Kč/měs.). Daň 15 % (23 % nad ' + f(R.hranice23Rok) + ' Kč ročně) minus stejné slevy jako u zaměstnance; daňový bonus na děti při příjmu aspoň ' + f(R.minPrijemBonusRok) + ' Kč ročně.</li>' +
+      '<li><b>Paušální daň ' + R.rok + ':</b> 1. pásmo ' + f(p1.celkem) + ' Kč, 2. pásmo ' + f(p2.celkem) + ' Kč, 3. pásmo ' + f(p3.celkem) + ' Kč měsíčně (' + R.poznamkaPausal1 + '). Jedna platba obsahuje daň, sociální i zdravotní pojištění; slevy ani děti nejdou uplatnit. 1. pásmo do 1 mil. Kč ročně (do 1,5 mil. při 60% paušálu, do 2 mil. při 80% paušálu), 2. pásmo do 1,5 mil. (do 2 mil. při 60/80 %), 3. pásmo do 2 mil. Kč.</li>' +
+      '<li>OSVČ nemá placenou dovolenou, nemocenskou (pokud si ji dobrovolně neplatí) ani odstupné. Srovnání ukazuje jen peníze.</li>';
+    $('footerText').textContent = 'Sazby pro rok ' + R.rok + ': průměrná mzda ' + f(R.prumernaMzda) + ' Kč, minimální mzda ' + f(R.minimalniMzda) + ' Kč.';
+  }
+
+  // ---------- Hypotéka ----------
+  function updateHypo() {
+    const h = C.hypoteka({
+      cena: +$('hCena').value || 0, vlastni: +$('hVlastni').value || 0,
+      sazba: +$('hSazba').value || 0, roky: +$('hRoky').value || 0, fixace: +$('hFixace').value
+    });
+    $('hUverInfo').textContent = 'Výše úvěru ' + fmt(h.uver) + ' (LTV ' + pct(h.ltv) + ')';
+    $('hSplatka').textContent = fmt(h.splatka);
+    $('hCelkem').textContent = fmt(h.celkem);
+    $('hUroky').textContent = fmt(h.uroky);
+    const share = h.celkem > 0 ? h.uver / h.celkem * 100 : 100;
+    $('hSplit').innerHTML = '<div style="width:' + share + '%;background:var(--brand-2)"></div><div style="width:' + (100 - share) + '%;background:var(--accent)"></div>';
+    const fix = +$('hFixace').value;
+    let t = row('Výše úvěru', fmt(h.uver)) + row('Počet splátek', h.n + ' měsíců') +
+      row('Úroky během fixace (' + fix + ' ' + (fix === 1 ? 'rok' : fix < 5 ? 'roky' : 'let') + ')', fmt(h.urokyBehemFixace)) +
+      row('Zbývá splatit po skončení fixace', fmt(h.poFixaci));
+    if ($('hDoMzdy').checked && posledniCista > 0) {
+      t += row('Splátka vůči čisté mzdě (' + fmt(posledniCista) + ')', pct(h.splatka / posledniCista));
+    }
+    $('hTbl').innerHTML = t;
+    let w = '';
+    if (h.ltv > 0.9) w += '<div class="warn">LTV nad 90 %: podle doporučení ČNB banky takovou hypotéku běžně neposkytnou.</div>';
+    else if (h.ltv > 0.8) w += '<div class="warn">LTV nad 80 % banky podle doporučení ČNB poskytují jen žadatelům do 36 let kupujícím vlastní bydlení (do 90 %).</div>';
+    if ($('hDoMzdy').checked && posledniCista > 0 && h.splatka / posledniCista > 0.45) w += '<div class="warn">Splátka přesahuje 45 % čisté mzdy; banky ji při posuzování bonity nejspíš neschválí.</div>';
+    $('hWarn').innerHTML = w;
+    $('hKal').innerHTML = '<tr><th>Rok</th><th class="n">Splaceno</th><th class="n">Úroky</th><th class="n">Jistina</th><th class="n">Zůstatek</th></tr>' +
+      h.rocne.map((r) => '<tr><td>' + r.rok + '.</td><td class="n">' + fmt(r.splaceno) + '</td><td class="n">' + fmt(r.urok) + '</td><td class="n">' + fmt(r.umor) + '</td><td class="n">' + fmt(r.zustatek) + '</td></tr>').join('');
+  }
+
+  // ---------- Půjčka ----------
+  function updatePujcka() {
+    const p = C.pujcka({
+      castka: +$('pCastka').value || 0, sazba: +$('pSazba').value || 0, mesice: +$('pMesice').value || 0,
+      poplatekSjednani: +$('pPoplatek').value || 0, poplatekMesic: +$('pMesicni').value || 0
+    });
+    $('pSplatka').textContent = fmt(p.platba);
+    $('pCelkem').textContent = fmt(p.celkem);
+    $('pRpsn').textContent = (p.rpsn * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' %';
+    const poplatky = p.celkem - p.castka - p.uroky;
+    const tot = p.celkem || 1;
+    $('pSplit').innerHTML = '<div style="width:' + (p.castka / tot * 100) + '%;background:var(--brand-2)"></div><div style="width:' + (p.uroky / tot * 100) + '%;background:var(--accent)"></div><div style="width:' + (poplatky / tot * 100) + '%;background:var(--bad)"></div>';
+    $('pTbl').innerHTML = row('Výše půjčky', fmt(p.castka)) +
+      row('Splátka úvěru', fmt(p.splatka)) +
+      (p.platba !== p.splatka ? row('Splátka včetně měsíčního poplatku', fmt(p.platba)) : '') +
+      row('Úroky celkem', fmt(p.uroky)) +
+      row('Poplatky celkem', fmt(poplatky)) +
+      row('Přeplatek', fmt(p.preplatek), 'sum');
+    $('pKal').innerHTML = '<tr><th>Měsíc</th><th class="n">Splátka</th><th class="n">Úrok</th><th class="n">Jistina</th><th class="n">Zůstatek</th></tr>' +
+      p.kalendar.map((r) => '<tr><td>' + r.mesic + '.</td><td class="n">' + fmt(r.splatka) + '</td><td class="n">' + fmt(r.urok) + '</td><td class="n">' + fmt(r.umor) + '</td><td class="n">' + fmt(r.zustatek) + '</td></tr>').join('');
+  }
+
+  function propoj(numId, rangeId, fn) {
+    $(numId).addEventListener('input', () => { $(rangeId).value = $(numId).value; fn(); });
+    $(rangeId).addEventListener('input', () => { $(numId).value = $(rangeId).value; fn(); });
+  }
+  propoj('hSazba', 'hSazbaR', updateHypo);
+  propoj('hRoky', 'hRokyR', updateHypo);
+  propoj('pCastka', 'pCastkaR', updatePujcka);
+  propoj('pSazba', 'pSazbaR', updatePujcka);
+  propoj('pMesice', 'pMesiceR', updatePujcka);
+  ['hCena', 'hVlastni'].forEach((id) => $(id).addEventListener('input', updateHypo));
+  ['hFixace', 'hDoMzdy'].forEach((id) => $(id).addEventListener('change', updateHypo));
+  ['pPoplatek', 'pMesicni'].forEach((id) => $(id).addEventListener('input', updatePujcka));
+
+  // ---------- Záložky ----------
+  const TITULKY = {
+    mzda: ['Čistá mzda & srovnání s IČO', 'Spočítejte čistou mzdu ze hrubé a hned vedle uvidíte, kolik by vám ze stejné částky zůstalo jako OSVČ v paušální dani nebo s výdajovým paušálem.'],
+    hypoteka: ['Kalkulačka hypotéky', 'Měsíční splátka, celkové úroky, zůstatek po fixaci a splátkový kalendář.'],
+    pujcka: ['Kalkulačka splátky půjčky', 'Splátka, přeplatek a RPSN spotřebitelského úvěru včetně poplatků.']
+  };
+  function showTab() {
+    const t = (location.hash || '#mzda').slice(1);
+    const tab = TITULKY[t] ? t : 'mzda';
+    ['mzda', 'hypoteka', 'pujcka'].forEach((x) => { $('tab-' + x).hidden = x !== tab; });
+    [...$('tabs').children].forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+    $('titulek').textContent = TITULKY[tab][0];
+    $('podtitulek').textContent = TITULKY[tab][1];
+    $('footerText').hidden = tab !== 'mzda';
+    if (tab === 'hypoteka') updateHypo();
+  }
+  window.addEventListener('hashchange', showTab);
+
+  // Events
+  $('pocetDeti').addEventListener('change', () => { renderKids(); update(); });
+  $('kids').addEventListener('change', (e) => {
+    const i = e.target.dataset.kid;
+    if (i !== undefined) { kidsState[+i].ztpp = e.target.checked; renderKids(); update(); }
+  });
+  ['hruba', 'naklady'].forEach((id) => $(id).addEventListener('input', update));
+  ['prohlaseni', 'invalidita', 'ztpp', 'duchodce', 'student', 'skupina'].forEach((id) => $(id).addEventListener('change', update));
+  $('quick').addEventListener('click', (e) => {
+    if (e.target.dataset.v) { $('hruba').value = e.target.dataset.v; update(); }
+  });
+  $('segRok').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    rok = +b.dataset.v;
+    [...$('segRok').children].forEach((x) => x.classList.toggle('on', x === b));
+    renderKids(); update();
+  });
+  $('segZaklad').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    zakladRezim = b.dataset.v;
+    [...$('segZaklad').children].forEach((x) => x.classList.toggle('on', x === b));
+    update();
+  });
+
+  // URL parametr ?hruba=...
+  const qs = new URLSearchParams(location.search);
+  const q = qs.get('hruba');
+  if (q && !isNaN(+q)) $('hruba').value = +q;
+  if (qs.get('rok') === '2027') $('segRok').children[1].click();
+
+  renderKids();
+  update();
+  updateHypo();
+  updatePujcka();
+  showTab();
+})();
+</script>
+</body>
+</html>
